@@ -9,12 +9,19 @@ if [ -f /etc/bash.bashrc ]; then
 	. /etc/bash.bashrc
 fi
 
+# Enable bash programmable completion features in interactive shells
+if [ -f /usr/share/bash-completion/bash_completion ]; then
+	. /usr/share/bash-completion/bash_completion
+elif [ -f /etc/bash_completion ]; then
+	. /etc/bash_completion
+fi
+
 #######################################################
 # EXPORTS
 #######################################################
 
 # Disable the bell
-if [[ $iatest -gt 0 ]]; then bind "set bell-style visible"; fi
+if [[ $iatest -gt 0 ]]; then bind "set bell-style none"; fi
 
 export HISTFILESIZE=10000
 export HISTSIZE=500
@@ -60,19 +67,14 @@ alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo
 #personal alias
 alias pacin='sudo pacman -S'
 alias pacun='sudo pacman -Rns'
-alias pacup='paru -Syu'
-alias paccl='paru -Scc'
+alias pacup='yay -Syu'
+alias paccl='yay -Scc'
 alias pacs='pacman -Ss'
-alias paruf="paru -Slq | fzf --multi --preview 'paru -Sii {1}' --preview-window=down:75% | xargs -ro paru -S"
+alias yayf="yay -Slq | fzf --multi --preview 'yay -Sii {1}' --preview-window=down:75% | xargs -ro yay -S"
 alias pacls='pacman -Q | grep'
 alias pacorph='sudo pacman -Qdtq | sudo pacman -Rns -'
 alias makepkg='makepkg -sirc'
 alias ytd='yt-dlp -S"res:1080" -f "bv+ba/b" -P $HOME/Videos/'
-alias realtube='$HOME/.local/bin/realtube.sh'
-
-
-#wallpaper change
-alias wall='~/.local/bin/chwal.sh'
 
 # Alias's to modified commands
 alias cp='cp -i'
@@ -92,9 +94,6 @@ alias home='cd $HOME'
 
 # cd into the old directory
 alias bd='cd "$OLDPWD"'
-
- #Remove a directory and all files
-alias rmd='/bin/rm  --recursive --force --verbose '
 
 # Search command line history
 alias h="history | grep "
@@ -131,7 +130,7 @@ mkdirg() {
 }
 
 lazyg() {
-	git add -A
+	git add .
 	git commit -m "$1"
 	git push
 }
@@ -143,7 +142,7 @@ extract() {
 			*.tar.bz2) tar xvjf $archive ;;
 			*.tar.gz) tar xvzf $archive ;;
 			*.bz2) bunzip2 $archive ;;
-			*.rar) rar x $archive ;;
+			*.rar) unrar x $archive ;;
 			*.gz) gunzip $archive ;;
 			*.tar) tar xvf $archive ;;
 			*.tbz2) tar xvjf $archive ;;
@@ -187,32 +186,6 @@ cd ()
 	fi
 }
 
-#personal
-react(){
-    if [ "$#" -gt 0 ]; then
-    bun create vite "$1" --template react;
-    cd "$1";
-    bun i;
-    bun add tailwindcss @tailwindcss/vite;
-    sed -i '3i import tailwindcss from "@tailwindcss/vite"' "./vite.config.js";
-    sed -i 's/plugins: \[react()\]/plugins: \[react(), tailwindcss()\]/' "./vite.config.js"
-    echo '@import "tailwindcss";' > "./src/index.css"
-    shift
-    if [ "$#" -gt 0 ]; then
-        bun add "$@";
-    fi
-    rm ./public ./src/assets ./src/App.css
-    sed -i '1,4d;7d;11,30d' ./src/App.jsx
-    else
-    echo "Please provide a Name for Project"
-    fi
-}
-
-live-server(){
-    sed -i "s|root: *\"[^\"]*\"|root: \"$(pwd)\"|" "$HOME/projects/live-server/live-server.js"
-    node "$HOME/projects/live-server/live-server.js"
-}
-
 # Check if the shell is interactive
 if [[ $- == *i* ]]; then
     # Bind Ctrl+f to insert 'zi' followed by a newline
@@ -224,6 +197,6 @@ eval "$(zoxide init bash)"
 
 # bun
 export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
+export PATH="$PATH:$HOME/go/bin:$HOME/.local/bin:$BUN_INSTALL/bin"
 . "$HOME/.cargo/env"
-export PATH="$PATH:$HOME/go/bin"
+export LIBVIRT_DEFAULT_URI="qemu:///system"
