@@ -30,8 +30,9 @@ echo -ne "
 ----------------------------------------------------------------------------------------------
 "
 
-cp $CONFIGS_DIR/* ~/.config/
-cp $SCRIPTS_DIR/* ~/.local/
+mkdir -p "$HOME/.config" "$HOME/.local"
+cp -r "$CONFIGS_DIR"/. "$HOME"/.config/
+cp -r "$SCRIPTS_DIR"/. "$HOME"/.local/
 
 echo -ne "
 ----------------------------------------------------------------------------------------------
