@@ -54,7 +54,7 @@ Column {
         && AudioService.isCaptureStream(n) && AudioService.hasAppIdentity(n))
 
     property int tabIndex: 0
-    readonly property var tabs: ["Audio", "Mic", "Now playing"]
+    readonly property var tabs: ["Audio", "Mic"]
 
     PwObjectTracker {
         objects: root.sinks.concat(root.sources)
@@ -296,6 +296,64 @@ Column {
                         onClicked: modelData.activate()
                     }
                 }
+
+                SectionLabel {
+                    width: parent.width
+                    text: root.playbackStreams.length > 0
+                        ? "Now playing · " + root.playbackStreams.length
+                        : "Now playing"
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.playbackStreams.length === 0
+                    text: "No apps are playing audio"
+                    color: Theme.textBg
+                    font.family: Theme.fontFamily
+                    font.pointSize: Theme.fontSizeSmall
+                }
+
+                Column {
+                    id: playingColumn
+                    width: parent.width
+                    spacing: 7
+
+                    Repeater {
+                        model: ScriptModel { values: root.playbackStreams }
+
+                        delegate: ListRow {
+                            required property var modelData
+
+                            width: playingColumn.width
+                            cornerRadius: root.corner
+                            accentColor: root.accentBright
+                            hoverFill: root.hoverBg
+                            fillWhenExpanded: false
+                            icon: AudioService.streamIcon(modelData)
+                            title: AudioService.streamLabel(modelData)
+                            subtitle: AudioService.streamSubtitle(modelData)
+                            trailing: (modelData.audio?.muted ?? false) ? "Unmute" : "Mute"
+                            expanded: true
+                            onClicked: {
+                                if (!modelData.audio) return
+                                modelData.audio.muted = !modelData.audio.muted
+                            }
+
+                            ValueSlider {
+                                width: parent.width
+                                value: modelData.audio?.volume ?? 0
+                                fillColor: (modelData.audio?.muted ?? false)
+                                    ? Theme.accentGray : root.accentBright
+                                onMoved: v => {
+                                    if (!modelData.audio) return
+                                    modelData.audio.volume = v
+                                    if (modelData.audio.muted && v > 0)
+                                        modelData.audio.muted = false
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -428,32 +486,6 @@ Column {
 
                 SectionLabel {
                     width: parent.width
-                    visible: root.sourceRows().length > 0
-                    text: "Default input"
-                }
-
-                Repeater {
-                    model: ScriptModel { values: root.sourceRows() }
-
-                    delegate: ListRow {
-                        required property var modelData
-
-                        width: micPage.width
-                        cornerRadius: root.corner
-                        accentColor: root.accentBright
-                        activeFill: root.selectedBg
-                        hoverFill: root.hoverBg
-                        icon: modelData.icon
-                        title: modelData.title
-                        subtitle: modelData.subtitle
-                        active: modelData.active
-                        trailing: modelData.active ? "Default" : "Set default"
-                        onClicked: modelData.activate()
-                    }
-                }
-
-                SectionLabel {
-                    width: parent.width
                     visible: root.inputRows().length > 0
                     text: "Input routes"
                 }
@@ -525,87 +557,35 @@ Column {
                         }
                     }
                 }
-            }
-        }
 
-        // Now playing -----------------------------------------------------------
-        Flickable {
-            id: playingScroll
-            anchors.fill: parent
-            visible: root.tabIndex === 2
-            contentWidth: width
-            contentHeight: playingPage.implicitHeight
-            clip: true
-            interactive: contentHeight > height
-            boundsBehavior: Flickable.StopAtBounds
-
-            Column {
-                id: playingPage
-                width: playingScroll.width
-                spacing: 8
-
-                Text {
+                SectionLabel {
                     width: parent.width
-                    text: root.playbackStreams.length > 0
-                        ? "Playing now · " + root.playbackStreams.length
-                        : "Playing now"
-                    color: Theme.textPrimary
-                    font.family: Theme.fontFamily
-                    font.pointSize: Theme.fontSizeLarge
-                    font.bold: true
+                    visible: root.sourceRows().length > 0
+                    text: "Default input"
                 }
 
-                Text {
-                    width: parent.width
-                    visible: root.playbackStreams.length === 0
-                    text: "No apps are playing audio"
-                    color: Theme.textBg
-                    font.family: Theme.fontFamily
-                    font.pointSize: Theme.fontSizeSmall
-                }
+                Repeater {
+                    model: ScriptModel { values: root.sourceRows() }
 
-                Column {
-                    id: playingColumn
-                    width: parent.width
-                    spacing: 7
+                    delegate: ListRow {
+                        required property var modelData
 
-                    Repeater {
-                        model: ScriptModel { values: root.playbackStreams }
-
-                        delegate: ListRow {
-                            required property var modelData
-
-                            width: playingColumn.width
-                            cornerRadius: root.corner
-                            accentColor: root.accentBright
-                            hoverFill: root.hoverBg
-                            fillWhenExpanded: false
-                            icon: AudioService.streamIcon(modelData)
-                            title: AudioService.streamLabel(modelData)
-                            subtitle: AudioService.streamSubtitle(modelData)
-                            trailing: (modelData.audio?.muted ?? false) ? "Unmute" : "Mute"
-                            expanded: true
-                            onClicked: {
-                                if (!modelData.audio) return
-                                modelData.audio.muted = !modelData.audio.muted
-                            }
-
-                            ValueSlider {
-                                width: parent.width
-                                value: modelData.audio?.volume ?? 0
-                                fillColor: (modelData.audio?.muted ?? false)
-                                    ? Theme.accentGray : root.accentBright
-                                onMoved: v => {
-                                    if (!modelData.audio) return
-                                    modelData.audio.volume = v
-                                    if (modelData.audio.muted && v > 0)
-                                        modelData.audio.muted = false
-                                }
-                            }
-                        }
+                        width: micPage.width
+                        cornerRadius: root.corner
+                        accentColor: root.accentBright
+                        activeFill: root.selectedBg
+                        hoverFill: root.hoverBg
+                        icon: modelData.icon
+                        title: modelData.title
+                        subtitle: modelData.subtitle
+                        active: modelData.active
+                        trailing: modelData.active ? "Default" : "Set default"
+                        onClicked: modelData.activate()
                     }
                 }
             }
         }
+
+
     }
 }

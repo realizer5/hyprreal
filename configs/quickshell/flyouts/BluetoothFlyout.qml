@@ -2,17 +2,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Io
 import "../theme"
-import "../services"
 import "common"
 
-// Bluetooth flyout:
-//   "Bluetooth" header, switch = adapter on/off
-//   a pairing prompt when the pairing agent needs an answer
-//   connected devices; click one for a Disconnect button
-//   available devices (paired and newly found); click one for Connect or
-//   Pair & connect (and Forget for paired ones)
-// The adapter scans for new devices while the flyout is open.
+// Bluetooth flyout. Everything is driven by explicit clicks; no background
+// agent and no stored connection intent. Uses bluetoothctl for actions because
+// it already handles connect/disconnect/pair/scan on this system.
 Column {
     id: root
 
@@ -31,27 +27,76 @@ Column {
 
     // The row showing its buttons (by address); one at a time.
     property string expanded: ""
-    // Devices to connect to as soon as pairing finishes.
-    property var connectAfterPair: []
+    property string busyAddress: ""
+    property string actionError: ""
 
     function toggleExpanded(address) {
         expanded = expanded === address ? "" : address
     }
 
-    function pairAndConnect(device) {
-        if (device.paired) {
-            device.connect()
-            return
-        }
-        connectAfterPair = connectAfterPair.concat([device.address])
-        device.pair()
+    // One command at a time, only when the user clicks.
+    function runAction(address, cmd) {
+        actionProc.running = false
+        root.busyAddress = address
+        root.actionError = ""
+        actionProc.command = ["sh", "-c", cmd]
+        actionProc.running = true
     }
 
-    function onPaired(device) {
-        if (!connectAfterPair.includes(device.address)) return
-        connectAfterPair = connectAfterPair.filter(a => a !== device.address)
-        device.trusted = true           // reconnect without asking next time
-        device.connect()
+    function addr(device) {
+        return String(device?.address ?? "")
+    }
+
+    function connectDevice(device) {
+        const a = addr(device)
+        if (!a) return
+        // Trust so BlueZ can reconnect the device later when the device asks.
+        runAction(a, "bluetoothctl trust " + a + " >/dev/null 2>&1; bluetoothctl connect " + a)
+    }
+
+    function pairAndConnect(device) {
+        const a = addr(device)
+        if (!a) return
+        // NoInputNoOutput agent handles normal speaker/headset JustWorks pairing.
+        runAction(a,
+            "bluetoothctl --agent NoInputNoOutput --timeout 30 pair " + a + " || true; " +
+            "bluetoothctl trust " + a + " >/dev/null 2>&1; " +
+            "bluetoothctl connect " + a)
+    }
+
+    function disconnectDevice(device) {
+        const a = addr(device)
+        if (!a) return
+        runAction(a, "bluetoothctl disconnect " + a)
+    }
+
+    function forgetDevice(device) {
+        const a = addr(device)
+        if (!a) return
+        runAction(a, "bluetoothctl remove " + a)
+    }
+
+    function cancelPair(device) {
+        const a = addr(device)
+        if (!a) return
+        runAction(a, "bluetoothctl cancel-pairing " + a)
+    }
+
+    Process {
+        id: actionProc
+        command: ["sh", "-c", "true"]
+        stdout: StdioCollector {}
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const msg = String(text || "").trim()
+                if (msg !== "") root.actionError = msg.split("\n").pop()
+            }
+        }
+        onExited: (code, status) => {
+            root.busyAddress = ""
+            if (code !== 0 && root.actionError === "")
+                root.actionError = "Bluetooth action failed"
+        }
     }
 
     // Glyph for a device, from its freedesktop icon name.
@@ -68,7 +113,8 @@ Column {
     }
 
     function statusOf(device) {
-        if (device.pairing) return "Pairing..."
+        const a = addr(device)
+        if (root.busyAddress === a) return "Working..."
         if (device.state === BluetoothDeviceState.Connecting) return "Connecting..."
         if (device.state === BluetoothDeviceState.Disconnecting) return "Disconnecting..."
         if (device.connected && device.batteryAvailable) return "Battery " + Math.round(device.battery * 100) + "%"
@@ -76,17 +122,15 @@ Column {
         return ""
     }
 
-    // Scan while open (and the adapter is on).
+    // Scan only while the flyout is open (i.e. user clicked the BT icon).
     function updateScan() {
-        if (adapter && adapter.enabled && !adapter.discovering) adapter.discovering = true
+        if (!adapter || !adapter.enabled) return
+        if (!adapter.discovering) adapter.discovering = true
     }
     onPoweredChanged: updateScan()
-    Component.onCompleted: {
-        BluetoothAgent.viewers++
-        updateScan()
-    }
+    Component.onCompleted: updateScan()
     Component.onDestruction: {
-        BluetoothAgent.viewers--
+        actionProc.running = false
         if (adapter && adapter.discovering) adapter.discovering = false
     }
 
@@ -109,96 +153,14 @@ Column {
         font.pointSize: Theme.fontSizePrimary
     }
 
-    // Pairing prompt ---------------------------------------------------------------
-    Rectangle {
-        id: prompt
-
-        readonly property var req: BluetoothAgent.request
-        readonly property string type: req?.type ?? ""
-
+    Text {
         width: root.panelWidth
-        height: promptColumn.implicitHeight + 20
-        visible: req !== null
-        radius: Theme.barButtonRadius
-        color: Theme.bgModule
-        border.width: 1
-        border.color: Theme.accentYellow
-
-        onReqChanged: {
-            codeField.text = ""
-            if (type === "pin" || type === "passkey") codeField.focusInput()
-        }
-
-        Column {
-            id: promptColumn
-            x: 10
-            y: 10
-            width: parent.width - 20
-            spacing: 8
-
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                color: Theme.textPrimary
-                font.family: Theme.fontFamily
-                font.pointSize: Theme.fontSizePrimary
-                text: {
-                    const r = prompt.req
-                    if (!r) return ""
-                    switch (r.type) {
-                    case "confirm":   return "Pair with " + r.name + "? Check that this code is shown on the device:"
-                    case "authorize": return "Allow " + r.name + " to pair with this computer?"
-                    case "pin":       return "Enter the PIN for " + r.name + " (often 0000 or 1234):"
-                    case "passkey":   return "Enter the passkey shown on " + r.name + ":"
-                    case "display-pin":
-                    case "display-passkey":
-                        return "Type this code on " + r.name + ", then press Enter on it:"
-                    }
-                    return ""
-                }
-            }
-
-            // The code to compare or type on the device
-            Text {
-                visible: prompt.type === "confirm" || prompt.type.startsWith("display")
-                text: prompt.req?.passkey ?? prompt.req?.pin ?? ""
-                color: Theme.highlightYellow
-                font.family: Theme.fontFamily
-                font.pointSize: Theme.fontSizeHeader
-                font.bold: true
-                font.letterSpacing: 4
-            }
-
-            InputField {
-                id: codeField
-                width: parent.width
-                visible: prompt.type === "pin" || prompt.type === "passkey"
-                placeholder: prompt.type === "passkey" ? "6-digit passkey" : "PIN"
-                inputMethodHints: prompt.type === "passkey" ? Qt.ImhDigitsOnly : Qt.ImhNone
-                onAccepted: t => { if (t !== "") BluetoothAgent.respond(t) }
-            }
-
-            Row {
-                spacing: 8
-
-                FlyoutButton {
-                    visible: prompt.type === "confirm" || prompt.type === "authorize"
-                    text: prompt.type === "confirm" ? "Pair" : "Allow"
-                    onClicked: BluetoothAgent.respond("yes")
-                }
-                FlyoutButton {
-                    visible: prompt.type === "pin" || prompt.type === "passkey"
-                    enabled: codeField.text !== ""
-                    text: "OK"
-                    onClicked: BluetoothAgent.respond(codeField.text)
-                }
-                FlyoutButton {
-                    text: prompt.type.startsWith("display") ? "Done" : "Cancel"
-                    accent: Theme.accentGray
-                    onClicked: BluetoothAgent.dismiss()
-                }
-            }
-        }
+        visible: root.actionError !== ""
+        wrapMode: Text.Wrap
+        text: root.actionError
+        color: Theme.highlightRed
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.fontSizeSmall
     }
 
     // Connected devices ------------------------------------------------------------
@@ -226,7 +188,7 @@ Column {
             FlyoutButton {
                 text: "Disconnect"
                 accent: Theme.accentRed
-                onClicked: connectedRow.modelData.disconnect()
+                onClicked: root.disconnectDevice(connectedRow.modelData)
             }
         }
     }
@@ -265,20 +227,11 @@ Column {
             expanded: root.expanded === modelData.address
             onClicked: root.toggleExpanded(modelData.address)
 
-            // Finish "Pair & connect" once BlueZ reports the device paired.
-            Connections {
-                target: availableRow.modelData
-                function onPairedChanged() {
-                    if (availableRow.modelData.paired) root.onPaired(availableRow.modelData)
-                }
-            }
-
             Row {
                 spacing: 8
 
                 FlyoutButton {
-                    enabled: !availableRow.modelData.pairing
-                             && availableRow.modelData.state !== BluetoothDeviceState.Connecting
+                    enabled: root.busyAddress !== root.addr(availableRow.modelData)
                     text: availableRow.modelData.paired ? "Connect" : "Pair & connect"
                     onClicked: root.pairAndConnect(availableRow.modelData)
                 }
@@ -287,14 +240,14 @@ Column {
                     visible: availableRow.modelData.pairing
                     text: "Cancel"
                     accent: Theme.accentGray
-                    onClicked: availableRow.modelData.cancelPair()
+                    onClicked: root.cancelPair(availableRow.modelData)
                 }
 
                 FlyoutButton {
                     visible: availableRow.modelData.paired
                     text: "Forget"
                     accent: Theme.accentRed
-                    onClicked: availableRow.modelData.forget()
+                    onClicked: root.forgetDevice(availableRow.modelData)
                 }
             }
         }

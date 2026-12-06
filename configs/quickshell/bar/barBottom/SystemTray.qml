@@ -29,8 +29,8 @@ Column {
             Image {
                 id: icon
                 anchors.centerIn: parent
-                width: 24
-                height: 24
+                width: 18
+                height: 18
                 source: modelData.icon || ""
                 visible: modelData.icon !== ""
                 fillMode: Image.PreserveAspectFit
@@ -53,9 +53,9 @@ Column {
 
             Rectangle {
                 anchors.right: parent.right
-                anchors.rightMargin: 7
+                anchors.rightMargin: 10
                 anchors.top: parent.top
-                anchors.topMargin: 7
+                anchors.topMargin: 10
                 width: 5
                 height: 5
                 radius: width / 2

@@ -24,9 +24,7 @@ ShellRoot {
     // Same for the notification daemon: it has to claim the notification
     // D-Bus name at startup, before any app sends one.
     readonly property var notifications: NotificationService
-    // And the Bluetooth pairing agent, so pairing requests are answered even
-    // before the Bluetooth flyout has been opened.
-    readonly property var bluetoothAgent: BluetoothAgent
+
 
     // Show/hide the bar from a keybind or script:
     //     qs ipc call bar toggle
