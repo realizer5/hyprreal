@@ -109,6 +109,7 @@ hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("helium-browser"))
 hl.bind(mod .. " + D", hl.dsp.exec_cmd("vesktop"))
 hl.bind(mod .. " + SPACE", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + P", hl.dsp.window.pseudo())
+hl.bind(mod .. " + SHIFT + P", hl.dsp.window.pin({ action = "toggle" })) -- pin FLOATING window (shows on all workspaces)
 hl.bind(mod .. " + S", hl.dsp.layout("togglesplit")) -- dwindle only
 
 hl.bind(mod .. " + H", hl.dsp.focus({ direction = "left" }))
@@ -122,10 +123,11 @@ hl.bind(mod .. "+ SHIFT + K", hl.dsp.window.move({ direction = "up" }))
 hl.bind(mod .. "+ SHIFT + J", hl.dsp.window.move({ direction = "down" }))
 
 -- Resize windows with keyboard (like old config: SUPER + CTRL + H/J/K/L)
-hl.bind(mod .. " + CTRL + H", hl.dsp.exec_cmd("hyprctl dispatch resizeactive -20 0"), { repeating = true })
-hl.bind(mod .. " + CTRL + L", hl.dsp.exec_cmd("hyprctl dispatch resizeactive 20 0"), { repeating = true })
-hl.bind(mod .. " + CTRL + K", hl.dsp.exec_cmd("hyprctl dispatch resizeactive 0 -20"), { repeating = true })
-hl.bind(mod .. " + CTRL + J", hl.dsp.exec_cmd("hyprctl dispatch resizeactive 0 20"), { repeating = true })
+-- Hyprland 0.55+ Lua: resizeactive delta => hl.dsp.window.resize({ x, y, relative = true })
+hl.bind(mod .. " + CTRL + H", hl.dsp.window.resize({ x = -20, y = 0, relative = true }), { repeating = true })
+hl.bind(mod .. " + CTRL + L", hl.dsp.window.resize({ x = 20, y = 0, relative = true }), { repeating = true })
+hl.bind(mod .. " + CTRL + K", hl.dsp.window.resize({ x = 0, y = -20, relative = true }), { repeating = true })
+hl.bind(mod .. " + CTRL + J", hl.dsp.window.resize({ x = 0, y = 20, relative = true }), { repeating = true })
 
 hl.bind(mod .. "+ PRINT", hl.dsp.exec_cmd([[grim -g "$(slurp)" "$HOME/Pictures/screenshots/$(date +%s)_grim.png"]]))
 hl.bind("PRINT", hl.dsp.exec_cmd([[grim "$HOME/Pictures/screenshots/$(date +%s)_grim.png"]]))

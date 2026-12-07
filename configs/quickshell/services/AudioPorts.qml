@@ -89,6 +89,19 @@ Singleton {
         return found ? found.description : ""
     }
 
+    function cardFor(node) {
+        if (!node) return ""
+        // bluez_output.C4_60_0A_18_29_4F.1 -> bluez_card.C4_60_0A_18_29_4F
+        const name = String(node.name ?? "")
+        const m = name.match(/^(bluez_(?:output|input))\.(.+?)(?:\.\d+)?$/)
+        if (!m) return ""
+        return "bluez_card." + m[2]
+    }
+
+    function isBluezNode(node) {
+        return String(node?.name ?? "").startsWith("bluez_")
+    }
+
     function setPort(node, port, isSource) {
         if (!node || !port || !port.name) return
         applyProc.running = false
@@ -100,19 +113,49 @@ Singleton {
         applyProc.running = true
     }
 
-    // Switching the global default with `pactl` (rather than a Quickshell
-    // preference) makes the change visible to every app immediately. Playback
-    // streams are moved too, so sound follows the newly selected device.
-    function setDefault(node, isSource) {
+    // Switch default device (and optionally a port on it) in one command.
+    // For Bluetooth this also switches the card profile first (A2DP for output,
+    // HSP/HFP for input) so the right endpoint exists.
+    function setDefault(node, isSource, portName) {
         if (!node) return
+        const card = root.cardFor(node)
+        const bluez = root.isBluezNode(node)
+        const port = String(portName ?? "")
+        const profileCmd = !bluez ? "" :
+            (isSource
+                ? "pactl set-card-profile \"" + card + "\" headset-head-unit 2>/dev/null"
+                  + " || pactl set-card-profile \"" + card + "\" headset-head-unit-msbc 2>/dev/null"
+                  + " || pactl set-card-profile \"" + card + "\" headset-head-unit-cvsd 2>/dev/null"
+                  + " || true; sleep 0.4; "
+                : "pactl set-card-profile \"" + card + "\" a2dp-sink 2>/dev/null"
+                  + " || pactl set-card-profile \"" + card + "\" a2dp-sink-aac 2>/dev/null"
+                  + " || pactl set-card-profile \"" + card + "\" a2dp-sink-sbc_xq 2>/dev/null"
+                  + " || pactl set-card-profile \"" + card + "\" a2dp-sink-sbc 2>/dev/null"
+                  + " || true; sleep 0.4; ")
+
         applyProc.running = false
-        applyProc.command = isSource
-            ? ["sh", "-c", "pactl set-default-source \"$1\"", "sh", String(node.name)]
-            : ["sh", "-c",
-               "pactl set-default-sink \"$1\" && " +
-               "for i in $(pactl list short sink-inputs | cut -f1); do " +
-               "pactl move-sink-input \"$i\" \"$1\"; done",
-               "sh", String(node.name)]
+        if (isSource) {
+            const portCmd = port ? "pactl set-source-port \"$name\" \"$2\" 2>/dev/null || true; " : ""
+            applyProc.command = ["sh", "-c",
+                profileCmd +
+                "name=\"$1\"; "
+                + "if ! pactl list short sources | grep -Fq \"$name\"; then "
+                + "  name=$(pactl list short sources | awk '/bluez_input/{print $2; exit}'); "
+                + "fi; "
+                + "if [ -n \"$name\" ]; then " + portCmd + "pactl set-default-source \"$name\"; fi",
+                "sh", String(node.name), port]
+        } else {
+            const portCmd = port ? "pactl set-sink-port \"$name\" \"$2\" 2>/dev/null || true; " : ""
+            applyProc.command = ["sh", "-c",
+                profileCmd +
+                "name=\"$1\"; "
+                + "if ! pactl list short sinks | grep -Fq \"$name\"; then "
+                + "  name=$(pactl list short sinks | awk '/bluez_output/{print $2; exit}'); "
+                + "fi; "
+                + "if [ -n \"$name\" ]; then " + portCmd + "pactl set-default-sink \"$name\"; "
+                + "for i in $(pactl list short sink-inputs | cut -f1); do pactl move-sink-input \"$i\" \"$name\"; done; fi",
+                "sh", String(node.name), port]
+        }
         applyProc.running = true
     }
 
@@ -128,13 +171,11 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: root.parse(text, true) }
     }
 
-    // Re-read after a port change so the active marker follows immediately.
+    // Re-read after a port/profile/default change so the UI follows.
     Process {
         id: applyProc
         command: ["sh", "-c", "exit 0"]
-        onRunningChanged: {
-            if (!running && command[2] !== "exit 0") root.refresh()
-        }
+        onExited: root.refresh()
     }
 
     Timer {

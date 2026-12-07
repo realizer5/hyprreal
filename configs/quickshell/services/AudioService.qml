@@ -36,6 +36,10 @@ Singleton {
             // the built-in card's headphone port. Prefix it so the two rows
             // are never confused.
             if (!/^bluetooth\b/i.test(label)) label = "Bluetooth – " + label
+            // Keep input/output distinct like pavucontrol: the same headset
+            // exposes both a sink and a source.
+            if (isSource && !/\b(mic|microphone|input)\b/i.test(label))
+                label = label + " (Mic)"
         }
 
         try { label = decodeURIComponent(label) } catch (e) {}
@@ -102,8 +106,8 @@ Singleton {
     function sourceTypeLabelFor(node) {
         switch (typeOf(node)) {
         case "":          return "Unavailable"
+        case "bluetooth": return "Bluetooth input (headset mic)"
         case "headphone": return "Headset microphone"
-        case "bluetooth": return "Bluetooth microphone"
         case "virtual":   return "Virtual microphone"
         case "speaker":   return "Built-in microphone"
         default:          return "Microphone"
@@ -191,10 +195,10 @@ Singleton {
 
     readonly property string audioIcon: {
         if (sinkType === "") return errorIcon
-        // The dedicated mute glyph is used here; index 1 is also the
-        // low-volume glyph, which made mute look unchanged at low volume.
-        if (muted) return volumeIcons[0]
-        return volumeIcons[Math.min(4, Math.floor(volume * 5))]
+        // Show the muted/crossed glyph only when actually muted or at zero.
+        // Low volume (>0%) should still show a speaker glyph, not "muted".
+        if (muted || volume <= 0) return volumeIcons[0]
+        return volumeIcons[Math.max(1, Math.min(4, Math.floor(volume * 5)))]
     }
     readonly property string deviceIcon: iconFor(sink)
 

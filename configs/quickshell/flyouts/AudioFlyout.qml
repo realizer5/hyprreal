@@ -32,16 +32,29 @@ Column {
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
 
+    function isSinkNode(n) {
+        const name = (n.name ?? "")
+        if (name.startsWith("bluez_output.")) return true
+        if (name.startsWith("bluez_input.")) return false
+        return !!n.isSink
+    }
+
+    function isSourceNode(n) {
+        const name = (n.name ?? "")
+        if (name.startsWith("bluez_input.")) return true
+        if (name.startsWith("bluez_output.")) return false
+        if (name.endsWith(".monitor") || (n.description ?? "").endsWith(".monitor")) return false
+        return !n.isSink
+    }
+
     readonly property var sinks: Pipewire.nodes.values.filter(n =>
-        n.isSink && !n.isStream && n.audio)
+        !n.isStream && n.audio && root.isSinkNode(n))
 
     // PipeWire sources have no isSource flag in this Quickshell version, so
     // "not a sink and not a stream" selects capture nodes. Monitor sources are
     // excluded like dwm-titus does.
     readonly property var sources: Pipewire.nodes.values.filter(n =>
-        !n.isSink && !n.isStream && n.audio
-        && !(n.name ?? "").endsWith(".monitor")
-        && !(n.description ?? "").endsWith(".monitor"))
+        !n.isStream && n.audio && root.isSourceNode(n))
 
     // Live app streams (playback and capture). Filter out PipeWire's internal
     // filter-chain nodes so only real applications are listed.
@@ -76,30 +89,38 @@ Column {
     function outputRows() {
         const rows = []
 
-        if (root.sink) {
-            const active = AudioPorts.activePortFor(root.sink, false)
-            for (const port of AudioPorts.portsFor(root.sink, false)) {
-                const p = port
+        // Show all output options at all times:
+        // - built-in cards expose routes (Speakers/Headphones) as rows
+        // - Bluetooth/external devices are shown as their own device row
+        // Selecting a route also makes its sink the default, so switching from
+        // Bluetooth back to Speakers/Headphones actually works.
+        for (const node of root.sinks) {
+            const n = node
+            const isDefault = (root.sink === n)
+            const ports = AudioPorts.portsFor(n, false)
+            const isBluez = String(n.name ?? "").startsWith("bluez_")
+
+            if (ports.length > 0 && !isBluez) {
+                const activePort = AudioPorts.activePortFor(n, false)
+                for (const port of ports) {
+                    const p = port
+                    rows.push({
+                        icon: AudioService.portIcon(p, false),
+                        title: p.description,
+                        subtitle: root.portSubtitle(n),
+                        active: isDefault && p.name === activePort,
+                        activate: () => AudioPorts.setDefault(n, false, p.name)
+                    })
+                }
+            } else {
                 rows.push({
-                    icon: AudioService.portIcon(p, false),
-                    title: p.description,
-                    subtitle: root.portSubtitle(root.sink),
-                    active: p.name === active,
-                    activate: () => AudioPorts.setPort(root.sink, p, false)
+                    icon: AudioService.iconFor(n),
+                    title: AudioService.labelFor(n),
+                    subtitle: AudioService.typeLabelFor(n),
+                    active: isDefault,
+                    activate: () => AudioPorts.setDefault(n, false)
                 })
             }
-        }
-
-        for (const node of root.sinks) {
-            if (node === root.sink) continue
-            const n = node
-            rows.push({
-                icon: AudioService.iconFor(n),
-                title: AudioService.labelFor(n),
-                subtitle: AudioService.typeLabelFor(n),
-                active: false,
-                activate: () => AudioPorts.setDefault(n, false)
-            })
         }
 
         return rows
@@ -118,7 +139,8 @@ Column {
                 title: p.description,
                 subtitle: root.portSubtitle(node),
                 active: p.name === active,
-                activate: () => AudioPorts.setPort(node, p, true)
+                // Also make this node the default source when selecting its route.
+                activate: () => AudioPorts.setDefault(node, true, p.name)
             })
         }
 
@@ -139,6 +161,8 @@ Column {
             }
         })
     }
+
+
 
     spacing: 10
 

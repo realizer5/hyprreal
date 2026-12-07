@@ -1,23 +1,63 @@
+# Hyprland + Quickshell desktop (core)
 hyprland
 xdg-desktop-portal-hyprland
-thunar
-kitty
-fastfetch
-starship
-neovim
-firefox
-dunst
-pipewire
-wireplumber
-pavucontrol
-polkit-gnome
+hyprpolkitagent
+quickshell
 qt6-wayland
+
+# Terminal / shell / CLI
+foot
+starship
+fastfetch
+btop
+git
+less
+unzip
+7zip
+ripgrep
+fzf
+zoxide
+tmux
+
+# Audio (PipeWire) + mic noise suppression
+pipewire
+pipewire-pulse
+wireplumber
+noise-suppression-for-voice
+
+# Networking / bluetooth
 networkmanager
-network-manager-applet
-sddm
-rofi-wayland
-swaybg
-cliphist
+bluez
+bluez-utils
+
+# Utilities used by config/scripts
+wl-clipboard
+grim
+slurp
 imagemagick
+brightnessctl
+acpi
+playerctl
+swaybg
+
+# File manager + thumbnails
+thunar
+tumbler
+ffmpegthumbnailer
+gvfs
+gvfs-mtp
+eog
+
+# Fonts / theming tools
+ttf-jetbrains-mono-nerd
+noto-fonts-emoji
 nwg-look
-ttf-ttf-jetbrains-mono-nerd
+
+# Apps (current setup)
+neovim
+zen-browser-bin
+helium-browser-bin
+vesktop-bin
+telegram-desktop
+obs-studio
+mpv

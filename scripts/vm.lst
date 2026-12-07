@@ -1,0 +1,10 @@
+# Optional: QEMU/KVM + virt-manager (virtual machines)
+qemu-desktop
+libvirt
+virt-manager
+edk2-ovmf
+dnsmasq
+iptables-nft
+# optional extras (uncomment if needed)
+# swtpm
+# virt-viewer

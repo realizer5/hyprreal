@@ -34,69 +34,47 @@ Column {
         expanded = expanded === address ? "" : address
     }
 
-    // One command at a time, only when the user clicks.
-    function runAction(address, cmd) {
-        actionProc.running = false
-        root.busyAddress = address
-        root.actionError = ""
-        actionProc.command = ["sh", "-c", cmd]
-        actionProc.running = true
+    function addr(device) {
+        return device?.address ?? ""
     }
 
-    function addr(device) {
-        return String(device?.address ?? "")
+    function scriptPath() {
+        return Quickshell.shellDir + "/scripts/bt-action.sh"
+    }
+
+    function runAction(address, action) {
+        busyAddress = address
+        actionError = ""
+        actionProc.command = ["bash", scriptPath(), action, address]
+        actionProc.running = true
     }
 
     function connectDevice(device) {
         const a = addr(device)
-        if (!a) return
-        // Trust so BlueZ can reconnect the device later when the device asks.
-        runAction(a, "bluetoothctl trust " + a + " >/dev/null 2>&1; bluetoothctl connect " + a)
+        if (a) runAction(a, "connect")
     }
 
     function pairAndConnect(device) {
+        // Same flow: trust+pair(if needed)+connect+set A2DP profile.
         const a = addr(device)
-        if (!a) return
-        // NoInputNoOutput agent handles normal speaker/headset JustWorks pairing.
-        runAction(a,
-            "bluetoothctl --agent NoInputNoOutput --timeout 30 pair " + a + " || true; " +
-            "bluetoothctl trust " + a + " >/dev/null 2>&1; " +
-            "bluetoothctl connect " + a)
+        if (a) runAction(a, "connect")
     }
 
     function disconnectDevice(device) {
         const a = addr(device)
-        if (!a) return
-        runAction(a, "bluetoothctl disconnect " + a)
+        if (a) runAction(a, "disconnect")
     }
 
     function forgetDevice(device) {
         const a = addr(device)
-        if (!a) return
-        runAction(a, "bluetoothctl remove " + a)
+        // Remove clears pairing/bond/trust.
+        if (a) runAction(a, "forget")
     }
 
     function cancelPair(device) {
+        // Best-effort: only meaningful while BlueZ is waiting for pairing.
         const a = addr(device)
-        if (!a) return
-        runAction(a, "bluetoothctl cancel-pairing " + a)
-    }
-
-    Process {
-        id: actionProc
-        command: ["sh", "-c", "true"]
-        stdout: StdioCollector {}
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const msg = String(text || "").trim()
-                if (msg !== "") root.actionError = msg.split("\n").pop()
-            }
-        }
-        onExited: (code, status) => {
-            root.busyAddress = ""
-            if (code !== 0 && root.actionError === "")
-                root.actionError = "Bluetooth action failed"
-        }
+        if (a) runAction(a, "cancel")
     }
 
     // Glyph for a device, from its freedesktop icon name.

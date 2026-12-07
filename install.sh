@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+set -euo pipefail
+
 echo -ne "
 ----------------------------------------------------------------------------------------------
    ▄█    █▄    ▄██   ▄      ▄███████▄    ▄████████  ▄█          ▄████████ ███▄▄▄▄   ████████▄
@@ -11,14 +13,14 @@ echo -ne "
   ███    █▀     ▀█████▀   ▄████▀        ███    ███ █████▄▄██   ███    █▀   ▀█   █▀  ████████▀
                                         ███    ███ ▀
 ----------------------------------------------------------------------------------------------
-                                    Install Hyprland
+                                  Hyprland + Quickshell dots
 ----------------------------------------------------------------------------------------------
                                developers - realizer & syn
 "
-set -a
-SCRIPT_DIR="$(cd -- "$( dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
-SCRIPTS_DIR=$SCRIPT_DIR/scripts
-CONFIGS_DIR=$SCRIPT_DIR/configs
-set +a
 
-( bash $SCRIPT_DIR/scripts/startup.sh ) |& tee startup.log
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
+export SCRIPT_DIR
+export SCRIPTS_DIR="$SCRIPT_DIR/scripts"
+export CONFIGS_DIR="$SCRIPT_DIR/configs"
+
+bash "$SCRIPT_DIR/scripts/startup.sh" "$@" |& tee "$SCRIPT_DIR/startup.log"
