@@ -3,12 +3,20 @@ import Quickshell
 import Quickshell.Io
 import "bar"
 import "launcher"
+import "notifications"
 import "services"
 
 // Composition root: lists what runs, nothing more. Per-screen pieces go inside
 // the Variants; global pieces sit beside it.
 ShellRoot {
     id: root
+
+    // One notification overlay per monitor; only the focused one is visible.
+    Variants {
+        model: Quickshell.screens
+
+        NotificationPopup {}
+    }
 
     // One bar per monitor; Variants adds and removes bars as monitors change.
     Variants {

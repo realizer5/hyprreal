@@ -129,8 +129,8 @@ hl.bind(mod .. " + CTRL + L", hl.dsp.window.resize({ x = 20, y = 0, relative = t
 hl.bind(mod .. " + CTRL + K", hl.dsp.window.resize({ x = 0, y = -20, relative = true }), { repeating = true })
 hl.bind(mod .. " + CTRL + J", hl.dsp.window.resize({ x = 0, y = 20, relative = true }), { repeating = true })
 
-hl.bind(mod .. "+ PRINT", hl.dsp.exec_cmd([[grim -g "$(slurp)" "$HOME/Pictures/screenshots/$(date +%s)_grim.png"]]))
-hl.bind("PRINT", hl.dsp.exec_cmd([[grim "$HOME/Pictures/screenshots/$(date +%s)_grim.png"]]))
+hl.bind(mod .. "+ PRINT", hl.dsp.exec_cmd([[sh -c 'mkdir -p "$HOME/Pictures/screenshots"; file="$HOME/Pictures/screenshots/$(date +%s)_grim.png"; grim -g "$(slurp)" "$file" && wl-copy --type image/png < "$file"']]))
+hl.bind("PRINT", hl.dsp.exec_cmd([[sh -c 'mkdir -p "$HOME/Pictures/screenshots"; file="$HOME/Pictures/screenshots/$(date +%s)_grim.png"; grim "$file" && wl-copy --type image/png < "$file"']]))
 
 for i = 1, 10 do
     local key = i % 10 -- 10 maps to key 0

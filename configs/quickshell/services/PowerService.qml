@@ -12,17 +12,30 @@ Singleton {
 
     // Battery ------------------------------------------------------------------
     readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: battery.ready && battery.isLaptopBattery && battery.isPresent
-    readonly property real level: battery.percentage           // 0-1
+    property int sysfsPercent: -1
+    property string sysfsStatus: ""
+    property bool sysfsPlugged: false
+    readonly property bool upowerBattery: battery?.ready
+        && battery.isLaptopBattery && battery.isPresent
+    readonly property bool hasBattery: upowerBattery || sysfsPercent >= 0
+    readonly property real level: upowerBattery ? battery.percentage : sysfsPercent / 100
     readonly property int percent: Math.round(level * 100)
-    readonly property int state: battery.state
-    readonly property bool charging: state === UPowerDeviceState.Charging
-                                     || state === UPowerDeviceState.PendingCharge
-    readonly property bool full: state === UPowerDeviceState.FullyCharged
+    readonly property int state: upowerBattery ? battery.state : -1
+    readonly property bool charging: upowerBattery
+        ? (state === UPowerDeviceState.Charging || state === UPowerDeviceState.PendingCharge)
+        : sysfsStatus === "Charging"
+    readonly property bool full: upowerBattery
+        ? state === UPowerDeviceState.FullyCharged
+        : sysfsStatus === "Full"
     // Plugged in (charging, full, or holding at a charge limit).
-    readonly property bool pluggedIn: !UPower.onBattery
+    readonly property bool pluggedIn: upowerBattery ? !UPower.onBattery : sysfsPlugged
 
     readonly property string stateText: {
+        if (!upowerBattery) {
+            if (charging) return "Charging"
+            if (pluggedIn) return "Plugged in"
+            return "On battery"
+        }
         switch (state) {
         case UPowerDeviceState.Charging:         return "Charging"
         case UPowerDeviceState.Discharging:      return "Discharging"
@@ -32,6 +45,34 @@ Singleton {
         case UPowerDeviceState.PendingDischarge: return "Not charging"
         }
         return pluggedIn ? "Plugged in" : "On battery"
+    }
+
+    // Fallback for systems where the UPower D-Bus service is unavailable.
+    Process {
+        id: sysfsBattery
+        command: ["sh", "-c",
+            "b=''; for x in /sys/class/power_supply/BAT*; do " +
+            "[ -f \"$x/capacity\" ] && b=\"$x\" && break; done; " +
+            "if [ -n \"$b\" ]; then cat \"$b/capacity\"; cat \"$b/status\"; else echo -1; echo Unknown; fi; " +
+            "a=0; for x in /sys/class/power_supply/AC* /sys/class/power_supply/ADP*; do " +
+            "[ -f \"$x/online\" ] && a=$(cat \"$x/online\") && break; done; echo \"$a\""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n")
+                const percent = Number.parseInt(lines[0] ?? "-1")
+                if (!Number.isNaN(percent)) root.sysfsPercent = percent
+                root.sysfsStatus = lines[1] ?? ""
+                root.sysfsPlugged = (lines[2] ?? "0").trim() === "1"
+            }
+        }
+    }
+
+    Timer {
+        interval: 10000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: sysfsBattery.running = true
     }
 
     // "Time to full: 1:05" / "Time left: 3:40", or "" when UPower has no estimate.
@@ -59,6 +100,18 @@ Singleton {
         if (!hasBattery) return powerGlyph
         const i = Math.max(0, Math.min(10, Math.round(level * 10)))
         return (charging || full) ? chargingGlyphs[i] : dischargingGlyphs[i]
+    }
+
+    // State icon is separate from the meter: the ring shows the level while
+    // this icon shows whether power is charging, connected, or discharging.
+    readonly property string chargingGlyph: "󱐋"
+    readonly property string pluggedGlyph: "󰚥"
+    readonly property string onBatteryGlyph: "󰁹"
+    readonly property string stateGlyph: {
+        if (!hasBattery) return powerGlyph
+        if (charging) return chargingGlyph
+        if (pluggedIn) return pluggedGlyph
+        return onBatteryGlyph
     }
 
     // Accent for the icon and the charge bar.

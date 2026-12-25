@@ -72,7 +72,8 @@ Text {
     PopupWindow {
         id: popups
 
-        visible: NotificationService.popups.length > 0
+        visible: !ShellSettings.notificationsOverFullscreen
+                 && NotificationService.popups.length > 0
                  && root.onFocusedScreen
                  && !(root.bar?.flyoutOpen ?? false)
         color: "transparent"

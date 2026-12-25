@@ -4,10 +4,11 @@ import Quickshell
 import Quickshell.Io
 
 // Shell preferences changed from the UI, saved to
-// ~/.local/state/pulsar_shell/settings.json so they survive restarts.
+// ~/.local/state/hyprreal_shell/settings.json so they survive restarts.
 //
 //   ShellSettings.barBackground   -> fill the bar with the theme background
 //   ShellSettings.barHidden       -> hide the bar (Super+Alt+B toggles it)
+//   ShellSettings.notificationsOverFullscreen -> show popups above fullscreen apps
 //
 // Change a setting by assigning to it; it's saved automatically.
 Singleton {
@@ -15,11 +16,12 @@ Singleton {
 
     readonly property string dir: {
         const xdg = Quickshell.env("XDG_STATE_HOME")
-        return (xdg ? xdg : Quickshell.env("HOME") + "/.local/state") + "/pulsar_shell"
+        return (xdg ? xdg : Quickshell.env("HOME") + "/.local/state") + "/hyprreal_shell"
     }
 
     property alias barBackground: adapter.barBackground
     property alias barHidden: adapter.barHidden
+    property alias notificationsOverFullscreen: adapter.notificationsOverFullscreen
 
     FileView {
         id: file
@@ -37,6 +39,7 @@ Singleton {
             id: adapter
             property bool barBackground: false
             property bool barHidden: false
+            property bool notificationsOverFullscreen: false
         }
     }
 

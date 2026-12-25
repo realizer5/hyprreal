@@ -78,21 +78,36 @@ choose() {
 banner() {
   printf '%s%s' "$C_PINK" "$C_BOLD"
   cat <<'ART'
-   __                                        __
-  / /_  __  ______  ______________  ____ _   / /
- / __ \/ / / / __ \/ ___/ ___/ _ \/ __ `/  / /
-/ / / / /_/ / /_/ / /  / /  /  __/ /_/ /  / /
-/_/ /_/\__, / .___/_/  /_/   \___/\__,_/  /_/
-      /____/_/
+ _   _ _   _ ____  ____  _____    _    _
+| | | | \ | |  _ \|  _ \| ____|  / \  | |_
+| |_| |  \| | |_) | |_) |  _|   / _ \ | __|
+|  _  | |\  |  __/|  _ <| |___ / ___ \| |_
+|_| |_|_| \_|_|   |_| \_\_____/_/   \_\\__|
 ART
   printf '%s\n' "$C_RESET"
-  printf '%sHyprland + Quickshell dots%s  %s(Solarized Pink Pulsar)%s\n' \
+  printf '%sHYPRREAL art — Hyprland + Quickshell%s  %s(HYPRREAL theme)%s\n' \
     "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
 }
 
 # ---------- helpers ----------
 arch_check() {
   [[ -e /etc/arch-release ]] || die "This installer is for Arch Linux."
+}
+
+system_check() {
+  local root_fs
+  root_fs="$(findmnt -no FSTYPE / 2>/dev/null || true)"
+  info "System check"
+  printf '  OS: Arch Linux\n'
+  printf '  Root filesystem: %s\n' "${root_fs:-unknown}"
+  if [[ "$root_fs" == "btrfs" ]]; then
+    ok "Root filesystem is btrfs"
+  else
+    warn "Root filesystem is ${root_fs:-unknown}; this installer does not copy, format, or modify filesystems."
+  fi
+  need_cmd sudo || die "sudo is required."
+  need_cmd findmnt || warn "findmnt is unavailable; filesystem check skipped."
+  need_cmd systemctl || warn "systemctl is unavailable; service setup may be skipped."
 }
 
 pacman_check() {
@@ -167,12 +182,17 @@ install_pkg_list() {
 
 ensure_aur_helper() {
   # sets AUR_HELPER to yay/paru/none
+  if [[ "${AUR_HELPER:-}" == "yay" || "${AUR_HELPER:-}" == "paru" ]]; then
+    if need_cmd "$AUR_HELPER"; then return 0; fi
+    "install_$AUR_HELPER"
+    return 0
+  fi
   if need_cmd yay; then AUR_HELPER="yay"; return 0; fi
   if need_cmd paru; then AUR_HELPER="paru"; return 0; fi
 
   local choice
-  choice="$(choose "No AUR helper found. Install one? (needed for AUR apps like zen/helium/vesktop-bin)" \
-    "yay" "yay" "paru" "skip")"
+  choice="$(choose "Install an AUR helper for optional packages?" \
+    "skip" "yay" "paru" "skip")"
   case "$choice" in
     yay)
       install_yay
@@ -215,9 +235,22 @@ install_paru() {
   ok "paru installed"
 }
 
+install_mic() {
+  info "Installing optional denoised virtual microphone"
+  if pacman -Si noise-suppression-for-voice &>/dev/null; then
+    sudo pacman -S --needed --noconfirm noise-suppression-for-voice
+  else
+    ensure_aur_helper
+    [[ "${AUR_HELPER:-none}" != "none" ]] ||
+      die "The denoised microphone package is not in the repositories and no AUR helper was selected."
+    "$AUR_HELPER" -S --needed --noconfirm noise-suppression-for-voice
+  fi
+  ok "Denoised microphone package installed"
+}
+
 sync_configs() {
   info "Installing config files to ~/.config"
-  mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/state/pulsar_shell"
+  mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/state/hyprreal_shell"
 
   # Back up existing quickshell/hypr config if present (small, safe)
   local ts
@@ -228,8 +261,21 @@ sync_configs() {
     ok "Backed up existing quickshell config to $bak"
   fi
 
-  # Copy repo configs into ~/.config
-  cp -r "$CONFIGS_DIR"/. "$HOME/.config/"
+  # Copy desktop configs only. This deliberately does not copy the filesystem,
+  # home directory, boot files, or firewall rules.
+  local config
+  for config in "$CONFIGS_DIR"/*; do
+    [[ -e "$config" ]] || continue
+    case "$(basename "$config")" in
+      pipewire|system) continue ;;
+    esac
+    cp -r "$config" "$HOME/.config/"
+  done
+
+  if [[ "${DO_MIC:-n}" == "y" ]]; then
+    mkdir -p "$HOME/.config/pipewire"
+    cp -r "$CONFIGS_DIR/pipewire"/. "$HOME/.config/pipewire/"
+  fi
 
   # Make helper scripts executable
   chmod +x "$HOME/.config/quickshell/scripts/bt-action.sh" 2>/dev/null || true
@@ -257,24 +303,26 @@ install_vm_stack() {
     ok "Added $user to libvirt,kvm groups (log out/in to take effect)"
   fi
 
-  # Use nftables-friendly network backend note (we already ship nftables config)
   ok "VM stack installed"
   warn "If you use the default libvirt NAT network, run: sudo virsh net-autostart default && sudo virsh net-start default"
 }
 
-install_nftables() {
-  info "Installing nftables config"
-  local src="$CONFIGS_DIR/system/nftables.conf"
-  [[ -f "$src" ]] || { warn "No nftables.conf found in repo; skipping."; return 0; }
-
-  if [[ -f /etc/nftables.conf ]]; then
-    local bak="/etc/nftables.conf.bak.$(date +%Y%m%d-%H%M%S)"
-    sudo cp /etc/nftables.conf "$bak"
-    ok "Backed up /etc/nftables.conf to $bak"
+check_firewall() {
+  info "Checking the existing nftables firewall"
+  sudo pacman -S --needed --noconfirm nftables
+  if [[ ! -f /etc/nftables.conf ]]; then
+    warn "No /etc/nftables.conf exists. No firewall rules were written."
+    return 0
   fi
-  sudo install -m 644 "$src" /etc/nftables.conf
+  sudo nft -c -f /etc/nftables.conf ||
+    die "The existing /etc/nftables.conf failed validation; it was not changed."
   sudo systemctl enable --now nftables.service || warn "Could not enable nftables (check config manually)."
-  ok "nftables config installed and service enabled"
+  ok "Existing nftables config validated and service enabled"
+}
+
+install_grub_theme() {
+  info "Installing the optional Sekiro GRUB theme"
+  bash "$SCRIPTS_DIR/install-grub-theme.sh"
 }
 
 print_summary() {
@@ -282,10 +330,12 @@ print_summary() {
   cat <<'SUM'
 
 What got set up (depending on choices):
-  - Packages from scripts/package.lst (repo + AUR via yay/paru)
-  - Configs copied to ~/.config (Hyprland, Quickshell, foot, fastfetch, pipewire, gtk, ...)
+  - Essential packages from scripts/package.lst
+  - Desktop configs copied to ~/.config (never a filesystem copy)
+  - Optional: denoised PipeWire virtual microphone
   - Optional: QEMU/KVM + virt-manager + libvirt
-  - Optional: nftables firewall config (/etc/nftables.conf)
+  - Optional: existing nftables firewall checked and enabled (never overwritten)
+  - Optional: Sekiro GRUB theme
 
 Next steps:
   1. Log out and back in (or reboot) so group changes/session apply.
@@ -304,41 +354,68 @@ main() {
   banner
   arch_check
   pacman_check
+  system_check
 
-  local do_packages do_configs do_vm do_nft
-  do_packages="y"; do_configs="y"; do_vm="n"; do_nft="n"
+  local do_packages do_configs do_vm do_nft do_grub
+  do_packages="${DO_PACKAGES:-y}"; do_configs="${DO_CONFIGS:-y}"
+  do_vm="${DO_VM:-n}"; do_nft="${DO_NFT:-n}"; do_grub="${DO_GRUB:-n}"
+  DO_MIC="${DO_MIC:-n}"
 
   if [[ "${YES:-0}" != "1" ]]; then
     echo
-    echo "This will install packages and copy configs into ~/.config."
+    echo "This installs essential packages and selected configs into ~/.config."
+    echo "It never copies, formats, or changes your filesystem."
     echo "It will ask before each major step."
     echo
   fi
 
-  if confirm "Install packages from scripts/package.lst (recommended)?" "y"; then
-    do_packages="y"
-    # make sure we have an AUR helper if AUR pkgs exist
-    ensure_aur_helper
-  else
-    do_packages="n"
+  if [[ "${PACKAGES_CHOICE_SET:-0}" != "1" ]]; then
+    if confirm "Install packages from scripts/package.lst (recommended)?" "y"; then
+      do_packages="y"
+      if [[ -z "${AUR_HELPER:-}" ]]; then
+        ensure_aur_helper
+      fi
+    else
+      do_packages="n"
+    fi
   fi
 
-  if confirm "Copy repo configs into ~/.config (backs up existing quickshell)?" "y"; then
-    do_configs="y"
-  else
-    do_configs="n"
+  if [[ "${MIC_CHOICE_SET:-0}" != "1" ]]; then
+    if confirm "Install denoised rnnoise virtual microphone? (optional)" "n"; then
+      DO_MIC="y"
+    fi
   fi
 
-  if confirm "Install QEMU/KVM + virt-manager virtual machine stack? (optional)" "n"; then
-    do_vm="y"
-  else
-    do_vm="n"
+  if [[ "${CONFIGS_CHOICE_SET:-0}" != "1" ]]; then
+    if confirm "Copy repo configs into ~/.config (backs up existing quickshell)?" "y"; then
+      do_configs="y"
+    else
+      do_configs="n"
+    fi
   fi
 
-  if confirm "Install the repo nftables firewall config to /etc/nftables.conf? (optional)" "n"; then
-    do_nft="y"
-  else
-    do_nft="n"
+  if [[ "${VM_CHOICE_SET:-0}" != "1" ]]; then
+    if confirm "Install QEMU/KVM + virt-manager virtual machine stack? (optional)" "n"; then
+      do_vm="y"
+    else
+      do_vm="n"
+    fi
+  fi
+
+  if [[ "${NFT_CHOICE_SET:-0}" != "1" ]]; then
+    if confirm "Check and enable your existing nftables firewall? (optional; no rules are written)" "n"; then
+      do_nft="y"
+    else
+      do_nft="n"
+    fi
+  fi
+
+  if [[ "${GRUB_CHOICE_SET:-0}" != "1" ]]; then
+    if confirm "Install the Sekiro GRUB theme? (backs up GRUB config)" "n"; then
+      do_grub="y"
+    else
+      do_grub="n"
+    fi
   fi
 
   # Execute
@@ -354,10 +431,22 @@ main() {
     warn "Skipped VM stack."
   fi
 
-  if [[ "$do_nft" == "y" ]]; then
-    install_nftables
+  if [[ "$DO_MIC" == "y" ]]; then
+    install_mic
   else
-    warn "Skipped nftables config."
+    warn "Skipped denoised virtual microphone."
+  fi
+
+  if [[ "$do_nft" == "y" ]]; then
+    check_firewall
+  else
+    warn "Skipped firewall check."
+  fi
+
+  if [[ "$do_grub" == "y" ]]; then
+    install_grub_theme
+  else
+    warn "Skipped GRUB theme."
   fi
 
   if [[ "$do_configs" == "y" ]]; then
@@ -369,14 +458,33 @@ main() {
   print_summary
 }
 
-# Allow: ./scripts/startup.sh --yes  (non-interactive, defaults; does NOT install VM/nftables)
+# Allow explicit optional features for unattended reinstalls.
 YES=0
 for arg in "${@:-}"; do
   case "$arg" in
     --yes|-y) YES=1 ;;
+    --vm) DO_VM=y; VM_CHOICE_SET=1 ;;
+    --no-vm) DO_VM=n; VM_CHOICE_SET=1 ;;
+    --firewall|--nftables) DO_NFT=y; NFT_CHOICE_SET=1 ;;
+    --no-firewall|--no-nftables) DO_NFT=n; NFT_CHOICE_SET=1 ;;
+    --grub-theme) DO_GRUB=y; GRUB_CHOICE_SET=1 ;;
+    --no-grub-theme) DO_GRUB=n; GRUB_CHOICE_SET=1 ;;
+    --mic|--denoised-mic) DO_MIC=y; MIC_CHOICE_SET=1 ;;
+    --no-mic) DO_MIC=n; MIC_CHOICE_SET=1 ;;
+    --no-packages) DO_PACKAGES=n; PACKAGES_CHOICE_SET=1 ;;
+    --no-configs) DO_CONFIGS=n; CONFIGS_CHOICE_SET=1 ;;
+    --aur-helper=yay|--aur-helper=paru|--aur-helper=none) AUR_HELPER="${arg#*=}" ;;
+    --no-aur-helper) AUR_HELPER=none ;;
     --help|-h)
-      echo "Usage: ./scripts/startup.sh [--yes]"
-      echo "  --yes  non-interactive; installs packages + configs (no VM, no nftables)"
+      echo "Usage: ./install.sh [--yes] [--vm] [--firewall] [--mic] [--grub-theme] [--aur-helper=yay|paru]"
+      echo "  --yes                 non-interactive; optional features remain off"
+      echo "  --vm                  install and enable QEMU/KVM/libvirt"
+      echo "  --firewall            check/enable existing nftables rules; never writes rules"
+      echo "  --mic                 install the rnnoise denoised virtual microphone"
+      echo "  --grub-theme          install the Sekiro GRUB theme and regenerate grub.cfg"
+      echo "  --aur-helper=yay|paru install/select an AUR helper"
+      echo "  --no-packages         skip package installation"
+      echo "  --no-configs          skip config installation"
       exit 0
       ;;
   esac

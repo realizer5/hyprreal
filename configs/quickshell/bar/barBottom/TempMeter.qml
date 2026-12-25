@@ -10,7 +10,7 @@ Gauge {
     suffix:     ""
     icon:       ""
 
-    // Softened Solarized pink: sits between the cyan and red meters.
+    // HYPRREAL accent: sits between the cyan and red meters.
     trackColor: Theme.accentPurple
     fillColor:  Theme.highlightPurple
 

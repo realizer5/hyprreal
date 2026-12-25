@@ -1,9 +1,9 @@
-# hyprland-dots
+# HYPRREAL art
 
-> Solarized Pink Pulsar — a Hyprland + Quickshell desktop setup (bar, flyouts, launcher, notifications) with a matching shell/terminal/theme config.
+> HYPRREAL — a Hyprland + Quickshell desktop setup (bar, flyouts, launcher, notifications) with a matching shell/terminal/theme config.
 
 <p align="center">
-  <b>Hyprland</b> · <b>Quickshell</b> · <b>PipeWire</b> · <b>Foot</b> · <b>Solarized Pink</b>
+  <b>Hyprland</b> · <b>Quickshell</b> · <b>PipeWire</b> · <b>Foot</b> · <b>HYPRREAL</b>
 </p>
 
 ---
@@ -17,10 +17,12 @@
   - centered app launcher (`Super + R`)
   - notifications (Quickshell D-Bus daemon)
 - **Audio** — PipeWire + rnnoise virtual mic (`Mic`) + per-app volume control.
+- **Power** — circular battery meter with charging, plugged-in, and on-battery status.
 - **Bluetooth** — click-driven `bluetoothctl` flow (trust/pair/connect, A2DP profile) with a real agent session during pairing.
+- **Notifications** — the Theme flyout can toggle notification popups over fullscreen applications.
 - **Terminal / shell** — foot, starship, fastfetch (custom ASCII), btop.
-- **Theming** — GTK 3/4 settings, JetBrainsMono Nerd Font, Solarized Pink theme values.
-- **Optional (installer prompt)** — QEMU/KVM + virt-manager stack, and the repo nftables firewall config.
+- **Theming** — GTK 3/4 settings, JetBrainsMono Nerd Font, HYPRREAL theme values.
+- **Optional (installer prompt)** — QEMU/KVM + virt-manager stack, and a check of your existing nftables firewall.
 
 > Not included on purpose: lock screen, wallpaper picker UI, auth/polkit UI, audio OSD, and machine-specific bootloader/kernel/GPU/firmware setup.
 
@@ -35,10 +37,11 @@ cd hyprland-dots
 The installer is interactive and asks before each major step:
 
 1. **Install packages** from `scripts/package.lst` (repo + AUR)
-2. Pick an **AUR helper** (`yay` or `paru`) if you don’t have one
+2. Pick an **AUR helper** (`yay` or `paru`) if you want one
 3. **Copy configs** into `~/.config` (backs up existing `~/.config/quickshell`)
-4. (optional) Install **QEMU/KVM + virt-manager** VM stack
-5. (optional) Install **nftables** firewall config
+4. (optional) Install the **rnnoise denoised virtual microphone**
+5. (optional) Install **QEMU/KVM + virt-manager** VM stack
+6. (optional) Check and enable your existing **nftables** firewall (never overwritten)
 
 Non-interactive (installs packages + configs, skips VM/nftables):
 
@@ -46,7 +49,13 @@ Non-interactive (installs packages + configs, skips VM/nftables):
 ./install.sh --yes
 ```
 
-> Review `scripts/package.lst` before running on a new machine. The script does **not** install kernel/bootloader/GPU drivers.
+> The script never copies or changes the filesystem, and does not install a kernel, bootloader, GPU drivers, or Neovim. It only installs the essentials in `scripts/package.lst`.
+
+Optional unattended features:
+
+```bash
+./install.sh --yes --mic --vm --firewall --aur-helper=paru
+```
 
 ## 📦 Packages
 
@@ -85,22 +94,16 @@ The installer splits repo vs AUR packages automatically and uses `yay` or `paru`
 
 ##  Bluetooth
 
-- The Bluetooth flyout is **click-driven** (no background agent/scan/connect loop).
-- Connect/Pair uses a real `bluetoothctl` agent session (`NoInputNoOutput`) via `configs/quickshell/scripts/bt-action.sh`, then trusts the device and applies an A2DP profile so it shows up as an audio output.
-- If a device gets stuck after a bad pairing attempt: **Forget** it in the flyout, then **Pair & connect** again.
+- The Bluetooth flyout scans for **10 seconds** when opened. Press **Rescan** for another ten-second scan; **click any available device** to connect.
+- Paired devices use plain `bluetoothctl connect`. First-time pairing uses `configs/quickshell/scripts/bt-action.sh`, a real `bluetoothctl` agent session (`NoInputNoOutput`), trust, and then connection. An A2DP profile is selected when available.
+- If a device gets stuck after a bad pairing attempt, remove it manually with `bluetoothctl remove <address>`, then scan and click it again.
 
 ## 🔥 nftables (optional)
 
-The repo includes the current nftables config at `configs/system/nftables.conf` (and the installer can install it to `/etc/nftables.conf`). It’s a simple desktop firewall:
-
-- default **drop** inbound, **accept** outbound
-- allows loopback, established/related, ICMP/ICMPv6, IGMP
-- allows DHCP/DNS from `virbr0` (libvirt VMs) and forwards `virbr0` traffic
-
-Install manually:
+The repository does **not** ship firewall rules. This avoids silently publishing or overwriting a policy that may be unsafe for a particular machine. With `--firewall`, the installer installs nftables if needed, validates your existing `/etc/nftables.conf`, and enables the service. It never creates or replaces that file.
 
 ```bash
-sudo cp configs/system/nftables.conf /etc/nftables.conf
+sudo nft -c -f /etc/nftables.conf
 sudo systemctl enable --now nftables
 ```
 
@@ -116,6 +119,18 @@ sudo usermod -aG libvirt,kvm $USER
 # then log out/in
 ```
 
+## 🥷 Sekiro GRUB theme (optional)
+
+The installer can install the included Sekiro theme without changing the
+bootloader installation:
+
+```bash
+./install.sh --yes --grub-theme
+```
+
+It backs up `/etc/default/grub` and any existing Sekiro theme directory, then
+regenerates `/boot/grub/grub.cfg`. It requires GRUB to already be installed.
+
 ## 🧩 Config layout
 
 ```text
@@ -126,7 +141,7 @@ configs/
   foot/           terminal
   fastfetch/      fastfetch + custom ASCII
   gtk-3.0/ gtk-4.0/  GTK settings
-  system/         nftables.conf (optional)
+  hyprreal_theme/  HYPRREAL Quickshell theme
 scripts/
   startup.sh      interactive installer
   package.lst     curated package list
@@ -144,4 +159,4 @@ install.sh        entrypoint (logs to startup.log)
 
 ## Credits
 
-Built by **realizer** & **syn**. Quickshell shell pieces derived from PulsarShell.
+Built and maintained by **hyprreal**. Quickshell shell pieces derived from PulsarShell.

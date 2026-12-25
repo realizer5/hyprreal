@@ -15,12 +15,12 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // The weather program writes to $XDG_STATE_HOME/pulsar_shell/weather.json,
-    // which defaults to ~/.local/state/pulsar_shell/weather.json.
+    // The weather program writes to $XDG_STATE_HOME/hyprreal_shell/weather.json,
+    // which defaults to ~/.local/state/hyprreal_shell/weather.json.
     readonly property string weatherPath: {
         const xdg = Quickshell.env("XDG_STATE_HOME")
         const base = xdg ? xdg : Quickshell.env("HOME") + "/.local/state"
-        return base + "/pulsar_shell/weather.json"
+        return base + "/hyprreal_shell/weather.json"
     }
 
     // Where the two Go programs are installed, for example with:

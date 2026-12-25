@@ -5,23 +5,18 @@ import "../../theme"
 import "../../services"
 import "../../flyouts"
 
-// Power indicator: battery level and charging state on machines with a
-// battery (the percentage while hovered), a power button glyph otherwise.
+// Power indicator: a battery level meter with charging/plugged/on-battery
+// status shown while hovered, or a power button glyph without a battery.
 // Click to open the power flyout.
-Text {
+Gauge {
     id: root
 
-    readonly property bool hovered: mouse.containsMouse
-
-    width: Theme.barButtonWidth
-    horizontalAlignment: Text.AlignHCenter
-    font.family: Theme.fontFamilyAlt
-    font.pointSize: Theme.fontSizePrimary
-
-    text: hovered && PowerService.hasBattery ? PowerService.percent : PowerService.glyph
-    color: hovered ? Theme.highlightBlue
-         : PowerService.hasBattery ? PowerService.levelColor
-         : Theme.textPrimary
+    value: PowerService.hasBattery ? PowerService.percent : 0
+    maxValue: 100
+    detailText: PowerService.hasBattery ? String(PowerService.percent) : "AC"
+    icon: PowerService.stateGlyph
+    trackColor: Theme.accentGray
+    fillColor: PowerService.hasBattery ? PowerService.levelColor : Theme.textPrimary
 
     Component {
         id: flyoutComponent
@@ -38,11 +33,5 @@ Text {
         }
     }
 
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: QsWindow.window.toggleFlyout(root, flyoutComponent)
-    }
+    onClicked: QsWindow.window.toggleFlyout(root, flyoutComponent)
 }

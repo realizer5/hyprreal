@@ -19,6 +19,11 @@ card="bluez_card.${addr//:/_}"
 
 run() { timeout "${1:-15}" "${@:2}"; }
 
+is_paired() {
+  bluetoothctl info "$addr" 2>/dev/null \
+    | grep -qE '^[[:space:]]*Paired: yes'
+}
+
 ensure_profile() {
   # Wait for PipeWire/BlueZ card to appear, then pick A2DP for output.
   for _ in 1 2 3 4 5 6 7 8; do
@@ -35,7 +40,16 @@ ensure_profile() {
 }
 
 bt_connect() {
-  # Use python pty to keep a real interactive bluetoothctl session with the
+  if is_paired; then
+    # Paired devices only need a plain connect; Python is not required.
+    run 20 bluetoothctl connect "$addr" || true
+    return
+  fi
+  bt_connect_pair
+}
+
+bt_connect_pair() {
+  # First-time pairing needs a real interactive bluetoothctl session with the
   # NoInputNoOutput agent registered (needed for JustWorks pairing on buds).
   python3 - "$addr" <<'PY'
 import os, pty, select, subprocess, sys, time

@@ -11,10 +11,13 @@ Rectangle {
     property real maxValue: 100
     property string suffix: ""
     property string icon: ""
+    property string detailText: Math.round(value) + suffix
+    property bool detailsOnHover: true
     property color trackColor: Theme.accentBlue
     property color fillColor: Theme.highlightBlue
+    signal clicked()
 
-    readonly property bool showDetails: mouse.containsMouse
+    readonly property bool showDetails: detailsOnHover && mouse.containsMouse
     readonly property real fraction: Math.max(0, Math.min(1, value / Math.max(1, maxValue)))
 
     width: Theme.barButtonWidth - Theme.barSpacing
@@ -72,7 +75,7 @@ Rectangle {
         font.pointSize: Theme.fontSizeSmall
         font.bold: root.showDetails
         color: Theme.textPrimary
-        text: root.showDetails ? Math.round(root.value) + root.suffix : root.icon
+        text: root.showDetails ? root.detailText : root.icon
     }
 
     MouseArea {
@@ -80,5 +83,6 @@ Rectangle {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
+        onClicked: root.clicked()
     }
 }

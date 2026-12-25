@@ -19,22 +19,20 @@ fzf
 zoxide
 tmux
 
-# Audio (PipeWire) + mic noise suppression
+# Audio (PipeWire)
 pipewire
 pipewire-pulse
 wireplumber
-noise-suppression-for-voice
 
 # Networking / bluetooth
 networkmanager
 bluez
 bluez-utils
 
-# Utilities used by config/scripts
+# Utilities used by the shell
 wl-clipboard
 grim
 slurp
-imagemagick
 brightnessctl
 acpi
 playerctl
@@ -53,11 +51,5 @@ ttf-jetbrains-mono-nerd
 noto-fonts-emoji
 nwg-look
 
-# Apps (current setup)
-neovim
-zen-browser-bin
-helium-browser-bin
-vesktop-bin
-telegram-desktop
-obs-studio
-mpv
+# Optional applications are intentionally not installed here.
+# Install only what you need after the base setup.

@@ -6,9 +6,8 @@ import Quickshell.Io
 import "../theme"
 import "common"
 
-// Bluetooth flyout. Everything is driven by explicit clicks; no background
-// agent and no stored connection intent. Uses bluetoothctl for actions because
-// it already handles connect/disconnect/pair/scan on this system.
+// Bluetooth flyout. Scan for ten seconds; click a device to connect.
+// Actions run through scripts/bt-action.sh, which uses bluetoothctl.
 Column {
     id: root
 
@@ -54,12 +53,6 @@ Column {
         if (a) runAction(a, "connect")
     }
 
-    function pairAndConnect(device) {
-        // Same flow: trust+pair(if needed)+connect+set A2DP profile.
-        const a = addr(device)
-        if (a) runAction(a, "connect")
-    }
-
     function disconnectDevice(device) {
         const a = addr(device)
         if (a) runAction(a, "disconnect")
@@ -100,16 +93,36 @@ Column {
         return ""
     }
 
-    // Scan only while the flyout is open (i.e. user clicked the BT icon).
-    function updateScan() {
+    // One bounded scan per opening; Rescan starts another ten-second scan.
+    readonly property int scanDurationMs: 10000
+
+    function startScan() {
         if (!adapter || !adapter.enabled) return
         if (!adapter.discovering) adapter.discovering = true
+        scanTimer.restart()
     }
-    onPoweredChanged: updateScan()
-    Component.onCompleted: updateScan()
+
+    function rescan() {
+        startScan()
+    }
+
+    function stopScan() {
+        scanTimer.stop()
+        if (adapter && adapter.discovering) adapter.discovering = false
+    }
+
+    onPoweredChanged: powered ? startScan() : stopScan()
+    Component.onCompleted: startScan()
     Component.onDestruction: {
         actionProc.running = false
-        if (adapter && adapter.discovering) adapter.discovering = false
+        stopScan()
+    }
+
+    Timer {
+        id: scanTimer
+        interval: root.scanDurationMs
+        repeat: false
+        onTriggered: root.stopScan()
     }
 
     spacing: Theme.barSpacing
@@ -174,20 +187,23 @@ Column {
     // Available devices --------------------------------------------------------------
     Item {
         width: root.panelWidth
-        height: availableLabel.implicitHeight
+        height: Math.max(availableLabel.implicitHeight, rescanButton.implicitHeight)
         visible: root.powered
 
         SectionLabel {
             id: availableLabel
             anchors.left: parent.left
-            text: "Available"
+            anchors.verticalCenter: parent.verticalCenter
+            text: scanTimer.running ? "Available · Scanning..." : "Available"
         }
 
-        SectionLabel {
+        FlyoutButton {
+            id: rescanButton
             anchors.right: parent.right
-            visible: root.adapter?.discovering ?? false
-            text: "Scanning..."
-            font.bold: false
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Rescan"
+            enabled: root.powered
+            onClicked: root.rescan()
         }
     }
 
@@ -202,17 +218,11 @@ Column {
             icon: root.iconFor(modelData)
             title: modelData.name
             subtitle: root.statusOf(modelData)
-            expanded: root.expanded === modelData.address
-            onClicked: root.toggleExpanded(modelData.address)
+            expanded: availableRow.modelData.paired || availableRow.modelData.pairing
+            onClicked: root.connectDevice(availableRow.modelData)
 
             Row {
                 spacing: 8
-
-                FlyoutButton {
-                    enabled: root.busyAddress !== root.addr(availableRow.modelData)
-                    text: availableRow.modelData.paired ? "Connect" : "Pair & connect"
-                    onClicked: root.pairAndConnect(availableRow.modelData)
-                }
 
                 FlyoutButton {
                     visible: availableRow.modelData.pairing
@@ -221,12 +231,6 @@ Column {
                     onClicked: root.cancelPair(availableRow.modelData)
                 }
 
-                FlyoutButton {
-                    visible: availableRow.modelData.paired
-                    text: "Forget"
-                    accent: Theme.accentRed
-                    onClicked: root.forgetDevice(availableRow.modelData)
-                }
             }
         }
     }
@@ -238,5 +242,20 @@ Column {
         color: Theme.textBg
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSizeSmall
+    }
+
+    Process {
+        id: actionProc
+        command: []
+        stdout: StdioCollector { id: actionOutput }
+        stderr: StdioCollector { id: actionErrorOutput }
+
+        onExited: exitCode => {
+            root.busyAddress = ""
+            if (exitCode !== 0) {
+                const details = actionErrorOutput.text.trim() || actionOutput.text.trim()
+                root.actionError = details || "Bluetooth action failed"
+            }
+        }
     }
 }

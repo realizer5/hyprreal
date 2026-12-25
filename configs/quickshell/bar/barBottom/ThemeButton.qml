@@ -3,7 +3,7 @@ import Quickshell
 import "../../theme"
 import "../../flyouts"
 
-// Theme button; opens the theme flyout.
+// Settings button; opens the theme/settings flyout.
 Text {
     id: root
 
@@ -14,7 +14,7 @@ Text {
     font.family: Theme.fontFamilyAlt
     font.pointSize: Theme.fontSizePrimary
     color: hovered ? Theme.highlightBlue : Theme.textPrimary
-    text: "󰏘"
+    text: "󰒓"
 
     Component {
         id: flyoutComponent

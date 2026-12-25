@@ -5,7 +5,7 @@ import "../theme"
 import "../services"
 import "common"
 
-// One theme is installed (Solarized Pink), so the flyout keeps Pulsar's look
+// One HYPRREAL theme is installed, so the flyout keeps a consistent look
 // but drops the multi-theme picker: active palette plus the bar toggle only.
 Column {
     id: root
@@ -46,6 +46,34 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             checked: ShellSettings.barBackground
             onToggled: ShellSettings.barBackground = !ShellSettings.barBackground
+        }
+    }
+
+    // Show notification popups over fullscreen applications -------------------
+    Item {
+        width: root.panelWidth
+        height: Math.max(fullscreenLabel.implicitHeight, fullscreenToggle.implicitHeight)
+
+        Text {
+            id: fullscreenLabel
+            anchors.left: parent.left
+            anchors.right: fullscreenToggle.left
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            elide: Text.ElideRight
+            text: "Notifications over fullscreen"
+            color: Theme.textSecondary
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.fontSizePrimary
+        }
+
+        ToggleSwitch {
+            id: fullscreenToggle
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            checked: ShellSettings.notificationsOverFullscreen
+            onToggled: ShellSettings.notificationsOverFullscreen =
+                !ShellSettings.notificationsOverFullscreen
         }
     }
 

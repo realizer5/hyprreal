@@ -16,7 +16,7 @@ Singleton {
     readonly property string themePath: {
         const xdg = Quickshell.env("XDG_CONFIG_HOME")
         const base = xdg ? xdg : Quickshell.env("HOME") + "/.config"
-        return base + "/pulsar_shell_theme/current_theme.json"
+        return base + "/hyprreal_theme/current_theme.json"
     }
 
     FileView {
