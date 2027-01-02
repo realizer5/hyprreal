@@ -13,7 +13,6 @@ btop
 git
 less
 unzip
-7zip
 ripgrep
 fzf
 zoxide
@@ -35,7 +34,6 @@ grim
 slurp
 brightnessctl
 acpi
-playerctl
 swaybg
 
 # File manager + thumbnails
@@ -47,7 +45,6 @@ gvfs-mtp
 eog
 
 # Fonts / theming tools
-ttf-jetbrains-mono-nerd
 noto-fonts-emoji
 nwg-look
 

@@ -21,19 +21,10 @@
 - **Bluetooth** — click-driven `bluetoothctl` flow (trust/pair/connect, A2DP profile) with a real agent session during pairing.
 - **Notifications** — the Theme flyout can toggle notification popups over fullscreen applications.
 - **Terminal / shell** — foot, starship, fastfetch (custom ASCII), btop.
-- **Theming** — GTK 3/4 settings, JetBrainsMono Nerd Font, HYPRREAL theme values.
+- **Theming** — GTK 3/4 settings, Maple Mono NL NF (monospace), HYPRREAL theme values.
 - **Optional (installer prompt)** — QEMU/KVM + virt-manager stack, and a check of your existing nftables firewall.
 
 > Not included on purpose: lock screen, wallpaper picker UI, auth/polkit UI, audio OSD, and machine-specific bootloader/kernel/GPU/firmware setup.
-
-## 💿 Fresh Arch installation
-
-For a new machine, `installer/` contains a separate low-memory Rust installer.
-Run it from an Arch ISO booted in UEFI mode. It has an 80-column keyboard
-selection panel, detects the current system, installs CPU microcode and UEFI
-boot support, sets `en_IN.UTF-8`, and creates a standard Btrfs layout
-(`@`, `@home`, `@log`, `@cache`, and `@snapshots`). It requires typing `ERASE`
-before partitioning the selected disk. Read `installer/README.md` first.
 
 ## 🚀 Quick install (Arch Linux)
 

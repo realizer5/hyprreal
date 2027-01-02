@@ -204,7 +204,7 @@ Singleton {
 
     readonly property bool micMuted: source?.audio?.muted ?? false
     readonly property real micVolume: source?.audio?.volume ?? 0
-    readonly property string micIcon: ""       // muted microphone
+    readonly property string micIcon: "󰍭"       // muted microphone
     readonly property string micLiveIcon: ""   // microphone
     readonly property string micSourceIcon: {
         if (!source) return errorIcon

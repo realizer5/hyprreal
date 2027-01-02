@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 REPO_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ARCHIVE="$REPO_DIR/themes/Sekiro.tar.gz"
-THEME_DIR="/boot/grub/themes/Sekiro"
+THEME_DIR="/usr/share/grub/themes/Sekiro"
 GRUB_DEFAULT="/etc/default/grub"
 
 die() {
@@ -14,7 +14,7 @@ die() {
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   echo "Usage: $0"
-  echo "Install the Sekiro theme, back up GRUB settings, and regenerate grub.cfg."
+  echo "Install the Sekiro GRUB theme to /usr/share/grub/themes, back up GRUB settings, and regenerate grub.cfg."
   exit 0
 fi
 
@@ -55,16 +55,16 @@ grub_tmp="$tmp/grub.default"
 awk '
   BEGIN { replaced = 0 }
   /^GRUB_THEME=/ {
-    print "GRUB_THEME=\"/boot/grub/themes/Sekiro/theme.txt\""
+    print "GRUB_THEME=\"/usr/share/grub/themes/Sekiro/theme.txt\""
     replaced = 1
     next
   }
   { print }
   END {
-    if (!replaced) print "GRUB_THEME=\"/boot/grub/themes/Sekiro/theme.txt\""
+    if (!replaced) print "GRUB_THEME=\"/usr/share/grub/themes/Sekiro/theme.txt\""
   }
 ' "$GRUB_DEFAULT" > "$grub_tmp"
 sudo install -m 644 "$grub_tmp" "$GRUB_DEFAULT"
 
 sudo grub-mkconfig -o /boot/grub/grub.cfg
-printf 'Sekiro GRUB theme installed and GRUB configuration regenerated.\n'
+printf 'Sekiro GRUB theme installed to %s and GRUB configuration regenerated.\n' "$THEME_DIR"

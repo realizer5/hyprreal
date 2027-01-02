@@ -210,16 +210,16 @@ ensure_aur_helper() {
 }
 
 install_yay() {
-  info "Installing yay (AUR helper)"
+  info "Installing yay-bin (AUR helper, prebuilt)"
   sudo pacman -S --needed --noconfirm git base-devel
   local tmp
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' RETURN
-  git clone --depth=1 https://aur.archlinux.org/yay.git "$tmp/yay"
-  (cd "$tmp/yay" && makepkg -si --noconfirm)
+  git clone --depth=1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin"
+  (cd "$tmp/yay-bin" && makepkg -si --noconfirm)
   rm -rf "$tmp"
   trap - RETURN
-  ok "yay installed"
+  ok "yay-bin installed"
 }
 
 install_paru() {

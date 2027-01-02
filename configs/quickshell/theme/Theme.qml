@@ -81,8 +81,8 @@ Singleton {
             }
 
             property JsonObject font: JsonObject {
-                property string fontFamily:      "JetBrainsMono Nerd Font"
-                property string fontFamilyAlt:   "JetBrainsMono Nerd Font Propo"
+                property string fontFamily:      "Maple Mono NL NF"
+                property string fontFamilyAlt:   "Maple Mono NL NF"
                 property int    fontSizePrimary: 12
                 property int    fontSizeLarge:   14
                 property int    fontSizeSmall:   10
